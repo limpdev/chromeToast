@@ -5,6 +5,7 @@
   "scripts": {
     "build": "node build.js",
     "dev": "node build.js --dev",
+    "release": "node build.js && node --env-file-if-exists=.env publish.js",
     "sum": "repomix --include **/*.js,**/*.html,**/*.json --ignore node_modules,docs,dist --output docs/toast.xml"
   },
   "dependencies": {

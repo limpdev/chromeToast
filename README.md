@@ -159,3 +159,20 @@ MIT
 ## Privacy Policy
 
 I will __**NOT**__ collect, nor sell any data. In fact, none shall be collected period  all of it ought to remain local!
+## Publishing
+
+`yarn release` builds `toast-chrome.zip`, uploads it to the Chrome Web Store, and submits it for review. Bump `version` in `manifest.json` first; the store rejects a version it already has.
+
+One-time setup (from the [Chrome Web Store API guide](https://developer.chrome.com/docs/webstore/using-api)):
+
+1. In Google Cloud Console, enable the **Chrome Web Store API** and create an OAuth client ID.
+2. Get a refresh token for the `https://www.googleapis.com/auth/chromewebstore` scope (e.g. via the OAuth Playground using your own client).
+3. Create `.env` (gitignored):
+
+```
+CWS_CLIENT_ID=...
+CWS_CLIENT_SECRET=...
+CWS_REFRESH_TOKEN=...
+CWS_PUBLISHER_ID=...   # Developer Dashboard → Account
+CWS_EXTENSION_ID=...   # the item's ID in its store URL
+```

@@ -36,7 +36,10 @@ document.addEventListener('DOMContentLoaded', () => {
       buttonSpacing: 12,
       hoverScale: 1.15,
       activeScale: 0.9,
-      iconLift: 2
+      iconLift: 2,
+      glass: false,
+      glassBlur: 12,
+      glassBend: 24
     },
     buttons: [
       {
@@ -293,7 +296,8 @@ document.addEventListener('DOMContentLoaded', () => {
     elements.styleInputs.forEach(input => {
       const key = input.dataset.key
       if (currentConfig.style[key] !== undefined) {
-        input.value = currentConfig.style[key]
+        if (input.type === 'checkbox') input.checked = !!currentConfig.style[key]
+        else input.value = currentConfig.style[key]
         const display = document.getElementById(`val-${key}`)
         if (display) display.textContent = currentConfig.style[key]
       }
@@ -617,7 +621,7 @@ document.addEventListener('DOMContentLoaded', () => {
     input.addEventListener('input', e => {
       if (!currentConfig) return
       const key = e.target.dataset.key
-      let val = e.target.value
+      let val = input.type === 'checkbox' ? input.checked : e.target.value
       if (input.type === 'range') {
         val = parseFloat(val)
         const display = document.getElementById(`val-${key}`)

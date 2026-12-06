@@ -6,6 +6,7 @@ import { gfm } from 'turndown-plugin-gfm'
     'use strict'
     // --- Global State ---
     let hostEl, shadow, toastEl, canvas, ctx
+    let lensImage, lensDisplace, lensKey = ''
     let isAwake = false
     let hoverTimeout = null
     let currentSelection = ''
@@ -86,7 +87,10 @@ import { gfm } from 'turndown-plugin-gfm'
         iconPadding: 4,
         hoverScale: 1.15,
         activeScale: 0.9,
-        iconLift: 2
+        iconLift: 2,
+        glass: false,
+        glassBlur: 12,
+        glassBend: 24
       },
       buttons: [
         {
@@ -233,6 +237,22 @@ import { gfm } from 'turndown-plugin-gfm'
       })
 
       toastEl.appendChild(canvas)
+      // Lens filter for glass mode, referenced via backdrop-filter: url(#toast-lens).
+      // sRGB interpolation keeps the map's 128 = "no displacement" midpoint exact.
+      const svgNS = 'http://www.w3.org/2000/svg'
+      const svg = document.createElementNS(svgNS, 'svg')
+      svg.setAttribute('width', '0')
+      svg.setAttribute('height', '0')
+      svg.style.position = 'absolute'
+      svg.innerHTML =
+        '<filter id="toast-lens" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">' +
+        '<feImage x="0" y="0" preserveAspectRatio="none" result="map"/>' +
+        '<feDisplacementMap in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G"/>' +
+        '</filter>'
+      lensImage = svg.querySelector('feImage')
+      lensDisplace = svg.querySelector('feDisplacementMap')
+      lensKey = ''
+      shadow.appendChild(svg)
       shadow.appendChild(toastEl)
       document.body.appendChild(hostEl)
       ctx = canvas.getContext('2d', { alpha: true })
@@ -243,6 +263,80 @@ import { gfm } from 'turndown-plugin-gfm'
       const bgRgb = hexToRgb(style.bgColor)
       toastEl.style.background = `rgba(${bgRgb.r},${bgRgb.g},${bgRgb.b},${style.bgOpacity})`
       toastEl.style.borderRadius = style.borderRadius + 'px'
+
+      if (!style.glass) {
+        toastEl.style.backdropFilter = toastEl.style.webkitBackdropFilter = 'blur(4px)'
+        toastEl.style.border = '0.5px solid rgba(255, 255, 255, 0.12)'
+        toastEl.style.boxShadow = '0 8px 32px rgba(0, 0, 0, 0.35)'
+        return
+      }
+      const w = parseFloat(toastEl.style.width)
+      const h = parseFloat(toastEl.style.height)
+      const bend = Number(style.glassBend) || 0
+      // backdrop-filter: url() is Chromium-only; Firefox would drop the whole value
+      const useLens = bend > 0 && !!navigator.userAgentData && w > 0 && h > 0
+      if (useLens) updateLens(w, h, Number(style.borderRadius), bend)
+      const blur = `blur(${Number(style.glassBlur) || 0}px) saturate(180%)`
+      toastEl.style.backdropFilter = toastEl.style.webkitBackdropFilter =
+        (useLens ? 'url(#toast-lens) ' : '') + blur
+      toastEl.style.border = '0.5px solid rgba(255, 255, 255, 0.28)'
+      toastEl.style.boxShadow =
+        '0 8px 32px rgba(0, 0, 0, 0.35), ' +
+        'inset 0 1px 0 rgba(255, 255, 255, 0.25), ' +
+        'inset 0 -1px 0 rgba(255, 255, 255, 0.08)'
+    }
+
+    // Displacement map: inside an edge band, pixels sample inward along the
+    // rounded rect's normal, so the backdrop appears to bend around the rim.
+    // Inward sampling also never reads past the element's clipped backdrop.
+    function updateLens(w, h, radius, bend) {
+      lensDisplace.setAttribute('scale', bend)
+      const key = `${w}x${h}r${radius}`
+      if (key === lensKey) return
+      lensKey = key
+      lensImage.setAttribute('width', w)
+      lensImage.setAttribute('height', h)
+      lensImage.setAttribute('href', buildLensMap(w, h, radius))
+    }
+
+    function buildLensMap(w, h, radius) {
+      const cw = Math.ceil(w)
+      const ch = Math.ceil(h)
+      const r = Math.min(radius, cw / 2, ch / 2)
+      const band = Math.max(1, Math.min(cw, ch) / 2)
+      const c = document.createElement('canvas')
+      c.width = cw
+      c.height = ch
+      const cctx = c.getContext('2d')
+      const img = cctx.createImageData(cw, ch)
+      const hx = cw / 2
+      const hy = ch / 2
+      for (let y = 0; y < ch; y++) {
+        for (let x = 0; x < cw; x++) {
+          const px = x + 0.5 - hx
+          const py = y + 0.5 - hy
+          // rounded-rect signed distance; d < 0 inside
+          const qx = Math.abs(px) - (hx - r)
+          const qy = Math.abs(py) - (hy - r)
+          const ox = Math.max(qx, 0)
+          const oy = Math.max(qy, 0)
+          const ol = Math.hypot(ox, oy)
+          const d = ol + Math.min(Math.max(qx, qy), 0) - r
+          // outward normal
+          let nx, ny
+          if (ol > 0) { nx = ox / ol; ny = oy / ol } else if (qx > qy) { nx = 1; ny = 0 } else { nx = 0; ny = 1 }
+          nx *= Math.sign(px) || 1
+          ny *= Math.sign(py) || 1
+          const t = Math.max(0, 1 - -d / band) ** 2
+          const i = (y * cw + x) * 4
+          img.data[i] = 128 - nx * t * 127
+          img.data[i + 1] = 128 - ny * t * 127
+          img.data[i + 2] = 128
+          img.data[i + 3] = 255
+        }
+      }
+      cctx.putImageData(img, 0, 0)
+      return c.toDataURL()
     }
     function attachEvents() {
       // Text selection

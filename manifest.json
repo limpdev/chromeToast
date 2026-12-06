@@ -1,32 +1,40 @@
 {
-  "manifest_version": 3,
-  "name": "Toast - Floating Selection Menu",
-  "version": "4.5.0",
-  "description": "A customizable floating action menu that appears when you select text.",
-  "permissions": ["storage", "clipboardWrite", "clipboardRead"],
-  "browser_specific_settings": {
-    "gecko": {
-      "id": "limpdev@proton.me"
-    }
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Toast Settings"
   },
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "limpdev@proton.me"
+    }
+  },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"],
+      "js": [
+        "content.js"
+      ],
+      "matches": [
+        "<all_urls>"
+      ],
       "run_at": "document_end"
     }
   ],
-  "action": {
-    "default_popup": "popup.html",
-    "default_title": "Toast Settings"
-  },
+  "description": "A customizable floating action menu that appears when you select text.",
   "icons": {
     "16": "assets/icon16.png",
     "48": "assets/icon48.png",
     "128": "assets/icon128.png"
-  }
+  },
+  "manifest_version": 3,
+  "name": "Toast - Floating Selection Menu",
+  "permissions": [
+    "storage",
+    "clipboardWrite",
+    "clipboardRead"
+  ],
+  "version": "5.0.0"
 }

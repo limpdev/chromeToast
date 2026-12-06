@@ -11,8 +11,10 @@ const isDev =
   process.argv.includes("--watch") || process.argv.includes("--dev");
 const distDir = "dist";
 const iconsDir = path.join(distDir, "assets");
+
 const browserTarget = process.env.BROWSER_TARGET || "chrome";
-const zipName = `toast-${browserTarget}.zip`;
+const { version } = JSON.parse(fs.readFileSync("./dist/manifest.json", "utf8"));
+const zipName = `toast-${version}-${browserTarget}.zip`;
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -74,9 +76,7 @@ function minifyAndCopyHtml() {
 
 function minifyAndCopyCss() {
   const src = fs.readFileSync("popup.css", "utf8");
-  const out = src
-    .replace(/\n\s+/g, "")
-    .replace(/\/\*.*?\*\//g, "");
+  const out = src.replace(/\n\s+/g, "").replace(/\/\*.*?\*\//g, "");
   fs.writeFileSync(path.join(distDir, "popup.css"), out);
 }
 
